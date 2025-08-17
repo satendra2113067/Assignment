@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Meeting Notes Summarizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto max-w-4xl px-4 py-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-900">AI Meeting Notes Summarizer</h1>
+            <p class="text-lg text-gray-600 mt-2">Upload a transcript, provide instructions, and get a perfect summary.</p>
+        </header>
+
+        <main class="bg-white rounded-lg shadow-lg p-6 md:p-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Left Column: Input -->
+                <div class="space-y-6">
+                    <div>
+                        <label for="transcript" class="block text-lg font-semibold text-gray-700 mb-2">1. Paste Meeting Transcript</label>
+                        <textarea id="transcript" rows="12" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="Paste your meeting notes or call transcript here..."></textarea>
+                    </div>
+                    <div>
+                        <label for="prompt" class="block text-lg font-semibold text-gray-700 mb-2">2. Custom Instructions</label>
+                        <input type="text" id="prompt" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="e.g., 'Summarize in bullet points for executives'">
+                    </div>
+                    <button id="generate-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors duration-300 ease-in-out flex items-center justify-center space-x-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                        </svg>
+                        <span>Generate Summary</span>
+                    </button>
+                </div>
+
+                <!-- Right Column: Output -->
+                <div class="space-y-6">
+                    <div>
+                        <h2 class="text-lg font-semibold text-gray-700 mb-2">3. AI-Generated Summary</h2>
+                        <div id="summary-output-container" class="relative">
+                            <div id="loader" class="absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center rounded-lg hidden">
+                                <div class="loader"></div>
+                            </div>
+                            <textarea id="summary-output" rows="12" class="w-full p-3 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-green-500 focus:border-green-500 transition" placeholder="Your summary will appear here..."></textarea>
+                        </div>
+                    </div>
+                     <div>
+                        <label for="recipients" class="block text-lg font-semibold text-gray-700 mb-2">4. Share via Email</label>
+                        <input type="email" id="recipients" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition" placeholder="Enter recipient emails, comma-separated">
+                    </div>
+                    <button id="share-btn" class="w-full bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700 transition-colors duration-300 ease-in-out flex items-center justify-center space-x-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                        <span>Share Summary</span>
+                    </button>
+                </div>
+            </div>
+             <!-- Message Box -->
+            <div id="message-box" class="fixed top-5 right-5 bg-blue-500 text-white py-2 px-4 rounded-lg shadow-lg hidden animate-fade-in-out">
+                <p id="message-text"></p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const generateBtn = document.getElementById('generate-btn');
+        const shareBtn = document.getElementById('share-btn');
+        const transcriptInput = document.getElementById('transcript');
+        const promptInput = document.getElementById('prompt');
+        const summaryOutput = document.getElementById('summary-output');
+        const recipientsInput = document.getElementById('recipients');
+        const loader = document.getElementById('loader');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+
+        // Function to show a message to the user
+        function showMessage(message, isError = false) {
+            messageText.textContent = message;
+            messageBox.classList.remove('hidden', 'bg-red-500', 'bg-blue-500');
+            messageBox.classList.add(isError ? 'bg-red-500' : 'bg-blue-500');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 3000);
+        }
+
+        // --- Gemini API Call ---
+        async function generateSummary() {
+            const transcript = transcriptInput.value.trim();
+            const customPrompt = promptInput.value.trim();
+
+            if (!transcript) {
+                showMessage('Please paste a transcript first.', true);
+                return;
+            }
+            if (!customPrompt) {
+                showMessage('Please provide a custom instruction.', true);
+                return;
+            }
+
+            loader.classList.remove('hidden');
+            summaryOutput.value = ''; // Clear previous summary
+            generateBtn.disabled = true;
+            generateBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            const fullPrompt = `Transcript:\n"${transcript}"\n\nInstruction: ${customPrompt}`;
+            
+            let chatHistory = [];
+            chatHistory.push({ role: "user", parts: [{ text: fullPrompt }] });
+            const payload = { contents: chatHistory };
+            const apiKey = ""; // API key will be handled by the environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            try {
+                 const response = await fetch(apiUrl, {
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json' },
+                     body: JSON.stringify(payload)
+                 });
+
+                if (!response.ok) {
+                    throw new Error(`API request failed with status ${response.status}`);
+                }
+
+                const result = await response.json();
+                
+                if (result.candidates && result.candidates.length > 0 &&
+                    result.candidates[0].content && result.candidates[0].content.parts &&
+                    result.candidates[0].content.parts.length > 0) {
+                    const summary = result.candidates[0].content.parts[0].text;
+                    summaryOutput.value = summary.trim();
+                    showMessage('Summary generated successfully!');
+                } else {
+                    console.error('Unexpected API response structure:', result);
+                    throw new Error('Could not extract summary from the API response.');
+                }
+
+            } catch (error) {
+                console.error('Error generating summary:', error);
+                showMessage(`Error: ${error.message}`, true);
+                summaryOutput.value = "Sorry, something went wrong while generating the summary. Please check the console for details.";
+            } finally {
+                loader.classList.add('hidden');
+                generateBtn.disabled = false;
+                generateBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // --- Share via Email ---
+        function shareSummary() {
+            const summary = summaryOutput.value.trim();
+            const recipients = recipientsInput.value.trim();
+
+            if (!summary) {
+                showMessage('There is no summary to share.', true);
+                return;
+            }
+            if (!recipients) {
+                showMessage('Please enter at least one recipient email.', true);
+                return;
+            }
+
+            const subject = "Meeting Notes Summary";
+            const body = encodeURIComponent(summary);
+            const mailtoLink = `mailto:${recipients}?subject=${subject}&body=${body}`;
+
+            // Using window.open for better compatibility in sandboxed environments
+            const newWindow = window.open(mailtoLink, '_blank');
+            if (!newWindow || newWindow.closed || typeof newWindow.closed == 'undefined') {
+                 showMessage('Could not open email client. Please check your browser settings.', true);
+            } else {
+                 showMessage('Your email client has been opened!');
+            }
+        }
+
+        generateBtn.addEventListener('click', generateSummary);
+        shareBtn.addEventListener('click', shareSummary);
+
+    </script>
+</body>
+</html>
